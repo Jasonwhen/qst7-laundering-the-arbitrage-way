@@ -35,6 +35,10 @@ models with and without currency features on held-out dates.
    from top to bottom. The notebook writes intermediate files to Cloud Storage.
    You can also read the saved results directly on GitHub without running it.
 
+## My contribution
+
+I reviewed the hourly and exchange-rate volatility analyses and explored an ACH-only comparison to check whether the timing pattern held within a single payment format. I also worked through the Dataproc setup for running the notebook from a separate cluster.
+
 ## Contributors
 
 - Abhi Jindal
