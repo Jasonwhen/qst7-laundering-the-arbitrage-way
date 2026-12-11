@@ -2,44 +2,52 @@
 
 Boston University · QST843 Big Data Analytics for Business · Team 7 · Fall 2026
 
-[Open the final notebook](QST7-Laundering-the-Arbitrage-Way-Currency-Timing-in-Illicit-Transactions.ipynb)
+[Open the final notebook and saved results](QST7-Laundering-the-Arbitrage-Way-Currency-Timing-in-Illicit-Transactions.ipynb)
 
 ## Project overview
 
-We analyzed nearly 180 million synthetic bank transactions to understand whether
-currency, timing, transaction size, and payment format help distinguish
-transactions labeled as money laundering. We used PySpark on Google Cloud
-Dataproc to clean and analyze the data, then compared logistic regression
-models with and without currency features on held-out dates.
+When a bank’s compliance team can review only a small fraction of transfers, which ones should it look at first? We analyzed **179.7 million synthetic bank transactions** to see whether currency, timing, transaction size, and payment format could help prioritize reviews.
+
+We used PySpark on Google Cloud Dataproc to clean the data, join Treasury exchange rates, convert amounts to USD, and save the results as Parquet for repeated analysis. We then trained Spark MLlib logistic regression models with and without payment currency, testing both on later dates at the original class balance.
+
+**Tools:** PySpark · Spark SQL · Spark MLlib · Dataproc · Cloud Storage · Parquet
 
 ## Key findings
 
-- ACH accounted for 88.3% of transactions labeled as laundering in this dataset.
-- Adding currency features raised test PR AUC from about 0.0187 to 0.0205.
-  Currency added a modest signal, and the results reflect synthetic data.
+- **Reviewing the top 5% of model scores captured 67.9% of the laundering labels** on the held-out test sample, versus about 5% expected from random review. Precision was **1.84%**, so most flagged transfers were still ordinary.
+- **Payment currency added a modest predictive signal.** Test area under the precision–recall curve (PR AUC) rose from **0.0187 to 0.0205** when currency was included.
+- **ACH accounted for 88.3% of all laundering-labeled transfers**, but only **0.90% of ACH transfers** carried that label. None of the roughly **2.8 million transfers that changed currencies** were labeled laundering.
+
+These results support using the model to rank transactions for analyst review. The model was tested on synthetic data and would need validation on real bank data before deployment.
 
 ## Data sources
 
-- [IBM Research Transactions for Anti-Money Laundering (AML)](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml)
-  — use `HI-Large_Trans.csv`.
-- [U.S. Treasury Reporting Rates of Exchange](https://fiscaldata.treasury.gov/datasets/treasury-reporting-rates-exchange/treasury-reporting-rates-of-exchange/)
-  — the notebook expects `Exchange_Rate.csv`.
+- [IBM Research: Transactions for Anti-Money Laundering](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) — download and extract `HI-Large_Trans.csv` (about 16 GB).
+- [U.S. Treasury: Treasury Reporting Rates of Exchange](https://fiscaldata.treasury.gov/datasets/treasury-reporting-rates-exchange/treasury-reporting-rates-of-exchange/) — export `Exchange_Rate.csv` with these columns in order: **Record Date**, **Country – Currency Description**, **Exchange Rate**, and **Effective Date**. Use `M/D/YYYY` for dates.
 
 ## How to run
 
-1. Open the notebook on a Google Cloud Dataproc cluster with a PySpark kernel.
-   The project was run with Spark 3.5.3.
-2. Put both CSVs in `gs://<your-bucket>/aml/raw/`. Use a bucket you can
-   read from and write to.
-3. Check the bucket and paths in the first setup cell, then run the notebook
-   from top to bottom. The notebook writes intermediate files to Cloud Storage.
-   You can also read the saved results directly on GitHub without running it.
+You can review the notebook’s saved outputs on GitHub without a cluster. To reproduce the results:
 
-## My contribution
+1. **Set up Dataproc.** Open the notebook in Jupyter with a PySpark kernel. We ran it with Spark 3.5.3 on a three-worker cluster. The notebook needs read and write access to your Cloud Storage bucket.
+2. **Upload both CSVs** from the directory where you downloaded them:
 
-I reviewed the hourly and exchange-rate volatility analyses and explored an ACH-only comparison to check whether the timing pattern held within a single payment format. I also worked through the Dataproc setup for running the notebook from a separate cluster.
+   ```bash
+   BUCKET="your-bucket-name"
+   gcloud storage cp HI-Large_Trans.csv Exchange_Rate.csv "gs://${BUCKET}/aml/raw/"
+   gcloud storage ls "gs://${BUCKET}/aml/raw/"
+   ```
 
-## Contributors
+3. **Check the setup cell.** The notebook defaults to the cluster’s configured bucket. If you uploaded the CSVs to another bucket, set `bucket` to that bucket’s name in the first setup cell.
+4. **Run the notebook from top to bottom.** The first run writes Parquet tables under `aml/clean/`. Later runs reuse completed tables. The final cell saves the fitted model under `aml/models/laundering_lr/`.
+
+## My contributions — Jason Nguyen
+
+- **Exploratory data analysis:** I proposed questions about currency use and transaction timing, reviewed the hourly and exchange-rate volatility analyses, and explored whether the timing pattern held when we compared only ACH transfers.
+- **Machine learning:** I helped develop and evaluate the Spark MLlib logistic regression models, including the comparison with and without currency and the trade-off between precision and recall at different review budgets.
+- **Reproducibility:** I worked through the Dataproc configuration and Cloud Storage paths needed to run the notebook on a separate cluster.
+
+## Project contributors
 
 - Abhi Jindal
 - Bill Odiase
@@ -47,4 +55,6 @@ I reviewed the hourly and exchange-rate volatility analyses and explored an ACH-
 - Jason Nguyen
 - Junqi Fang
 
-See the final notebook for full references and the generative AI disclosure.
+## References and AI disclosure
+
+The final notebook contains the full references, followed by our team’s generative AI disclosure. ChatGPT also helped revise this README and organize the run instructions.
